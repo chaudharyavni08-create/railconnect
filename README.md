@@ -2,16 +2,64 @@
 
 A mini railway ticket booking backend built with **FastAPI**, **SQLModel**, and **SQLite**. It connects railway administrators (who configure stations, trains, routes, fares, and schedules) with passengers (who search for trains, book tickets, receive PNRs, and cancel eligible bookings).
 
+## Tech Stack
+
+| Layer | Technology |
+| --- | --- |
+| Language | Python 3.11+ |
+| Web Framework | FastAPI |
+| ASGI Server | Uvicorn (`uvicorn[standard]`) |
+| ORM & Models | SQLModel (SQLAlchemy 2.x + Pydantic v2) |
+| Database | SQLite (WAL mode + foreign keys enabled) |
+| Configuration | `pydantic-settings` + `.env` |
+| Authentication | JWT (`python-jose[cryptography]`) |
+| Password Hashing | `bcrypt` |
+| Validation & Testing | `email-validator`, `httpx`, `pytest` |
+
+## Project Structure
+
+```text
+RailConnect/
+├── app/
+│   ├── __init__.py
+│   ├── main.py              # FastAPI app, lifespan startup, router registration
+│   ├── config.py            # Environment settings via pydantic-settings
+│   ├── database.py          # SQLite WAL engine & BEGIN IMMEDIATE transaction helper
+│   ├── models.py            # SQLModel database tables
+│   ├── schemas.py           # Pydantic request/response schemas & validators
+│   ├── security.py          # bcrypt hashing, JWT create/decode, reset token digests
+│   ├── dependencies.py      # Auth context, revoked-token check & admin RBAC guard
+│   ├── services.py          # Shared station, route, fare & booking serializers
+│   ├── cli.py               # Admin creation CLI (`python -m app.cli create-admin`)
+│   ├── seed.py              # Fictional railway sample data seeder (`python -m app.seed`)
+│   └── routers/
+│       ├── __init__.py
+│       ├── auth.py          # Register, login, logout, forgot-password, reset-password
+│       ├── users.py         # Own profile endpoints (`/users/me`)
+│       ├── admin.py         # Admin stations, trains, routes, schedules & seats
+│       ├── trains.py        # Public station list, train search & train details
+│       └── bookings.py      # Transactional ticket booking, history & cancellation
+├── tests/
+│   ├── conftest.py          # Isolated temp SQLite WAL database & auth fixtures
+│   ├── test_auth.py         # Registration, bcrypt, JWT logout revocation, reset password
+│   ├── test_admin.py        # Admin RBAC, stations, trains, stops, journeys & deactivation
+│   ├── test_search.py       # Route search, reverse route, invalid/past date edge cases
+│   └── test_booking.py      # E2E flow, isolation, sold-out & multi-thread race condition tests
+├── screenshots/             # Live request, response & pytest screenshots
+├── .env.example             # Sample environment variables template
+├── .gitignore               # Excludes .env, *.db*, __pycache__, .pytest_cache
+├── requirements.txt         # Python dependencies
+└── README.md
+```
+
 ## Features Built
 
 - **User Accounts & Authentication**
-
   - Passenger registration and login with `bcrypt` password hashing.
   - JWT protection using `python-jose` with unique `jti` claims.
   - Logout with server-side token revocation (`revoked_tokens` table).
   - Forgot-password (simulated email delivery) and single-use, expiring reset-password tokens.
   - Private profile and booking isolation so users only view/manage their own data.
-  
 - **Admin Control**
   - Role-based protection (`admin` role required for all `/admin/*` endpoints).
   - Add stations, trains, ordered route stops with timings/distances/fares, and date-specific journeys.
@@ -25,50 +73,116 @@ A mini railway ticket booking backend built with **FastAPI**, **SQLModel**, and 
   - Prevents double-booking and overbooking under concurrent requests using atomic seat decrements and a partial unique seat index.
   - Prevents repeated seat release on duplicate/concurrent cancellations.
 
-## Packages & Installation
+## Sample Data (Fictional)
 
-Packages in [requirements.txt](requirements.txt):
+All railway records used in this project and in [seed.py](app/seed.py) are completely fictional (no real IRCTC integration):
 
-- `fastapi`
-- `uvicorn[standard]`
-- `sqlmodel`
-- `pydantic-settings`
-- `python-jose[cryptography]`
-- `bcrypt`
-- `email-validator`
-- `httpx`
-- `pytest`
+### Fictional Stations
+| Code | Station Name | City | State |
+| --- | --- | --- | --- |
+| `NDLS` | New Delhi | New Delhi | Delhi |
+| `CNB` | Kanpur Central | Kanpur | Uttar Pradesh |
+| `LKO` | Lucknow NR | Lucknow | Uttar Pradesh |
+| `PRYJ` | Prayagraj Jn | Prayagraj | Uttar Pradesh |
 
-Install dependencies and configure environment variables:
+### Fictional Trains & Route Timings
+| Train No. | Train Name | Seats | Route Stops (Order → Timings → Distance → Cumulative Fare) |
+| --- | --- | --- | --- |
+| `12004` | New Delhi - Lucknow Swarna Shatabdi | 60 | `NDLS` (Dep `06:10`, 0 km, ₹0) → `CNB` (Arr `10:40` / Dep `10:45`, 440 km, ₹950) → `LKO` (Arr `12:15`, 512 km, ₹1150) |
+| `12418` | Prayagraj Express | 80 | `NDLS` (Dep `22:10` Day 0, 0 km, ₹0) → `CNB` (Arr `04:15` / Dep `04:20` Day 1, 440 km, ₹820) → `PRYJ` (Arr `07:00` Day 1, 634 km, ₹1080) |
 
-```bash
-pip install -r requirements.txt
-copy .env.example .env
-```
+### Sample Passenger & Booking Record (Fictional)
+- **Passenger**: `Aarav Sharma` (Age `27`, Gender `M`)
+- **Journey**: `NDLS` → `CNB` on train `12579` (`New Delhi - Kanpur Shatabdi`), Fare `₹950.0`
+- **Generated PNR**: `RCSZ0UZ2MH` (`status: "CONFIRMED"`, `payment_status: "PAID"`, `seat_number: 1`)
 
-Set a strong random `SECRET_KEY` in `.env` (you can generate one with `python -c "import secrets; print(secrets.token_urlsafe(32))"`).
+## Proper Installation
 
-Create an administrator account:
+1. **Clone the repository**
+   ```bash
+   git clone https://github.com/chaudharyavni08-create/railconnect.git
+   cd railconnect
+   ```
 
-```bash
-python -m app.cli create-admin --email admin@railconnect.com --name "Railway Admin"
-```
+2. **Create and activate a virtual environment**
+   - Windows (PowerShell):
+     ```powershell
+     python -m venv .venv
+     .\.venv\Scripts\Activate.ps1
+     ```
+   - macOS / Linux:
+     ```bash
+     python3 -m venv .venv
+     source .venv/bin/activate
+     ```
+
+3. **Install dependencies**
+   ```bash
+   pip install -r requirements.txt
+   ```
+
+4. **Configure environment variables**
+   - Windows:
+     ```powershell
+     copy .env.example .env
+     ```
+   - macOS / Linux:
+     ```bash
+     cp .env.example .env
+     ```
+   Generate a secure `SECRET_KEY` and set it in `.env`:
+   ```bash
+   python -c "import secrets; print(secrets.token_urlsafe(32))"
+   ```
+
+5. **Create an administrator account**
+   ```bash
+   python -m app.cli create-admin --email admin@railconnect.com --name "Railway Admin"
+   ```
+
+6. **(Optional) Seed fictional stations, trains & upcoming journeys**
+   ```bash
+   python -m app.seed
+   ```
 
 ## Running the Server & Tests
 
-Start the API server:
+Start the backend server:
 
 ```bash
 uvicorn app.main:app --reload
 ```
 
-Interactive API docs are available at: `http://127.0.0.1:8000/docs`
+Once the server is running, open these links in your browser:
+- Swagger UI (Interactive API Docs): [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs)
+- ReDoc API Reference: [http://127.0.0.1:8000/redoc](http://127.0.0.1:8000/redoc)
+- Health Check Endpoint: [http://127.0.0.1:8000/](http://127.0.0.1:8000/)
 
-Run the automated test suite:
+Run the full automated test suite:
 
 ```bash
 python -m pytest -v
 ```
+
+## How the Important Rules Work
+
+1. **Password Security (`bcrypt`)**: Passwords must be at least 8 characters (including at least one letter and one digit) and at most 72 UTF-8 bytes. Only the `bcrypt` hash is stored; plaintext passwords are never saved or returned.
+2. **JWT Authentication & Logout Revocation**: Login issues an HS256 JWT containing `sub`, `role`, `jti`, `iat`, and `exp`. Calling `POST /auth/logout` inserts the token's `jti` into `revoked_tokens` and prunes expired records. Every private endpoint checks `revoked_tokens` so logged-out tokens are immediately rejected (`401 Unauthorized`).
+3. **Expiring, Single-Use Password Reset**: `POST /auth/forgot-password` invalidates prior unused reset tokens for that user, stores only the SHA-256 digest of a new random token with an expiry (`RESET_TOKEN_EXPIRE_MINUTES=15`), and returns a generic `200` message to prevent email enumeration. `POST /auth/reset-password` atomically claims the token (`UPDATE ... WHERE is_used = False`) so it works only once and never after expiry.
+4. **Role-Based Access & Data Isolation**: Public signup (`/auth/register`) always assigns `role="passenger"`. Every `/admin/*` endpoint enforces `role == "admin"` (`403 Forbidden` for passengers). Passengers can only read/update `/users/me` and view/cancel their own PNRs (`403 Forbidden` when accessing another user's PNR).
+5. **Route Direction & Journey Validation**: Trains only match searches where `origin_stop.stop_order < dest_stop.stop_order`, the train is active (`is_active == True`), the journey is not cancelled, and `journey_date >= today`. Segment fares are derived from `dest_stop.fare_from_origin - origin_stop.fare_from_origin` (with optional `fare_override` scaling).
+6. **Booking & Cancellation Rules**: Each booking simulates payment first (`simulate_payment_fail=true` returns `402 Payment Required` without reserving seats), assigns seats within `1..total_seats`, generates a unique `RC...` PNR, and marks payment as `PAID`. Cancellation is allowed only for `CONFIRMED` bookings owned by the caller on or after today's date, marks payment `REFUNDED`, and frees seats back to the journey.
+
+## Reliability in Features
+
+- **SQLite WAL Mode & Foreign Keys**: [database.py](app/database.py) configures `PRAGMA journal_mode=WAL`, `PRAGMA synchronous=NORMAL`, `PRAGMA foreign_keys=ON`, and `PRAGMA busy_timeout=10000` on every connection.
+- **Immediate Write Locking (`BEGIN IMMEDIATE`)**: Booking, cancellation, and password reset run inside `immediate_write_session`, acquiring a SQLite write lock before reading availability so concurrent requests serialize cleanly without lost updates.
+- **No Double Booking or Overbooking**:
+  - Atomic inventory guard: `UPDATE train_journeys SET available_seats = available_seats - n WHERE id = :id AND available_seats >= n AND is_cancelled = 0`. If `rowcount != 1`, the request fails with `409 Conflict`.
+  - Database-level seat uniqueness: `seat_allocations` enforces a partial unique index `uq_active_journey_seat` on `(journey_id, seat_number) WHERE status = 'BOOKED'`, making double seat allocation impossible even at the storage layer.
+- **No Repeated Seat Release**: Cancellation uses an atomic status transition (`UPDATE bookings SET status = 'CANCELLED' ... WHERE id = :id AND status = 'CONFIRMED'`). Duplicate or concurrent cancel requests see `rowcount == 0`, roll back, and return `409 Conflict`.
+- **Admin Capacity Guard**: Updating a journey via `PATCH /admin/journeys/{journey_id}` prevents reducing `total_seats` below already-confirmed seats.
+- **Concurrency & Edge-Case Verification**: Verified in [tests/test_booking.py](tests/test_booking.py) using `ThreadPoolExecutor` + `threading.Barrier` (8 simultaneous last-seat booking attempts → exactly 1 `201`, 7 `409`; 5 simultaneous cancellation attempts → exactly 1 `200`, 4 `409`).
 
 ## Important API Endpoints
 
