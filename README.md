@@ -45,7 +45,6 @@ RailConnect/
 │   ├── test_admin.py        # Admin RBAC, stations, trains, stops, journeys & deactivation
 │   ├── test_search.py       # Route search, reverse route, invalid/past date edge cases
 │   └── test_booking.py      # E2E flow, isolation, sold-out & multi-thread race condition tests
-├── screenshots/             # Live request, response & pytest screenshots
 ├── .env.example             # Sample environment variables template
 ├── .gitignore               # Excludes .env, *.db*, __pycache__, .pytest_cache
 ├── requirements.txt         # Python dependencies
@@ -166,12 +165,14 @@ python -m pytest -v
 
 ## How the Important Rules Work
 
-1. **Password Security (`bcrypt`)**: Passwords must be at least 8 characters (including at least one letter and one digit) and at most 72 UTF-8 bytes. Only the `bcrypt` hash is stored; plaintext passwords are never saved or returned.
-2. **JWT Authentication & Logout Revocation**: Login issues an HS256 JWT containing `sub`, `role`, `jti`, `iat`, and `exp`. Calling `POST /auth/logout` inserts the token's `jti` into `revoked_tokens` and prunes expired records. Every private endpoint checks `revoked_tokens` so logged-out tokens are immediately rejected (`401 Unauthorized`).
-3. **Expiring, Single-Use Password Reset**: `POST /auth/forgot-password` invalidates prior unused reset tokens for that user, stores only the SHA-256 digest of a new random token with an expiry (`RESET_TOKEN_EXPIRE_MINUTES=15`), and returns a generic `200` message to prevent email enumeration. `POST /auth/reset-password` atomically claims the token (`UPDATE ... WHERE is_used = False`) so it works only once and never after expiry.
-4. **Role-Based Access & Data Isolation**: Public signup (`/auth/register`) always assigns `role="passenger"`. Every `/admin/*` endpoint enforces `role == "admin"` (`403 Forbidden` for passengers). Passengers can only read/update `/users/me` and view/cancel their own PNRs (`403 Forbidden` when accessing another user's PNR).
-5. **Route Direction & Journey Validation**: Trains only match searches where `origin_stop.stop_order < dest_stop.stop_order`, the train is active (`is_active == True`), the journey is not cancelled, and `journey_date >= today`. Segment fares are derived from `dest_stop.fare_from_origin - origin_stop.fare_from_origin` (with optional `fare_override` scaling).
-6. **Booking & Cancellation Rules**: Each booking simulates payment first (`simulate_payment_fail=true` returns `402 Payment Required` without reserving seats), assigns seats within `1..total_seats`, generates a unique `RC...` PNR, and marks payment as `PAID`. Cancellation is allowed only for `CONFIRMED` bookings owned by the caller on or after today's date, marks payment `REFUNDED`, and frees seats back to the journey.
+| Rule | How It Works | Enforcement / Response |
+| --- | --- | --- |
+| Password Security (`bcrypt`) | Passwords require 8+ characters (at least one letter and one digit) and max 72 UTF-8 bytes. Only the `bcrypt` hash is stored. | `422 Unprocessable Entity` on weak/overlong passwords; plaintext is never stored or returned. |
+| JWT Auth & Logout Revocation | Login issues an HS256 JWT with `sub`, `role`, `jti`, `iat`, and `exp`. `POST /auth/logout` stores `jti` in `revoked_tokens` and prunes expired tokens. | Protected routes reject missing, invalid, or revoked tokens with `401 Unauthorized`. |
+| Expiring Single-Use Password Reset | `POST /auth/forgot-password` invalidates prior unused reset tokens, stores only a SHA-256 digest with a 15-minute expiry (`RESET_TOKEN_EXPIRE_MINUTES`), and simulates email delivery. | `POST /auth/reset-password` claims the token atomically (`WHERE is_used = False`); reused or expired tokens fail with `400 Bad Request`. |
+| Role-Based Access & Data Isolation | Public signup (`/auth/register`) always sets `role="passenger"`. Every `/admin/*` endpoint checks `role == "admin"`. Users can only view/manage their own profile and PNRs. | `403 Forbidden` when a passenger calls `/admin/*` or accesses/cancels another user's PNR. |
+| Route Direction & Journey Validation | Search matches only active trains (`is_active == True`), non-cancelled journeys on `journey_date >= today`, and routes where `origin_stop.stop_order < dest_stop.stop_order`. | `400 Bad Request` for same origin/destination or past dates; `404 Not Found` for unknown stations; reverse routes return `0` trains. |
+| Booking & Cancellation Rules | Simulated payment runs first (`simulate_payment_fail=true` aborts before reserving seats). Confirmed bookings get a unique `RC...` PNR and seats in `1..total_seats`. | `402 Payment Required` on failed payment; `409 Conflict` when sold out or cancelling an already-cancelled ticket (`REFUNDED` on valid cancel). |
 
 ## Reliability in Features
 
@@ -206,31 +207,3 @@ python -m pytest -v
 | Bookings | `GET` | `/bookings` | View own booking history |
 | Bookings | `GET` | `/bookings/{pnr}` | View a specific booking by PNR |
 | Bookings | `POST` | `/bookings/{pnr}/cancel` | Cancel an eligible booking and release seats |
-
-## Screenshots (Live Requests, Responses & Tests)
-
-*(All passwords, JWT tokens, and password-reset tokens are redacted.)*
-
-### 1. Signup and Login
-![Signup and Login](screenshots/01-signup-and-login.png)
-
-### 2. Failed Login and Unauthorized Access
-![Failed Login and Unauthorized Access](screenshots/02-failed-login-and-unauthorized.png)
-
-### 3. Forgot-Password and Reset-Password Results
-![Forgot and Reset Password](screenshots/03-forgot-and-reset-password.png)
-
-### 4. Admin Adding a Train
-![Admin Adding a Train](screenshots/04-admin-add-train.png)
-
-### 5. Searching for a Train and Checking Seats
-![Searching for a Train and Checking Seats](screenshots/05-search-train-and-seats.png)
-
-### 6. Booking a Ticket and Receiving a PNR
-![Booking a Ticket and Receiving a PNR](screenshots/06-book-ticket-pnr.png)
-
-### 7. Viewing and Cancelling a Booking
-![Viewing and Cancelling a Booking](screenshots/07-view-and-cancel-booking.png)
-
-### 8. Tests Running Successfully
-![Tests Passing](screenshots/08-tests-passing.png)
