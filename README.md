@@ -45,6 +45,7 @@ RailConnect/
 │   ├── test_admin.py        # Admin RBAC, stations, trains, stops, journeys & deactivation
 │   ├── test_search.py       # Route search, reverse route, invalid/past date edge cases
 │   └── test_booking.py      # E2E flow, isolation, sold-out & multi-thread race condition tests
+├── screenshots/             # API & test execution screenshots
 ├── .env.example             # Sample environment variables template
 ├── .gitignore               # Excludes .env, *.db*, __pycache__, .pytest_cache
 ├── requirements.txt         # Python dependencies
@@ -207,3 +208,26 @@ python -m pytest -v
 | Bookings | `GET` | `/bookings` | View own booking history |
 | Bookings | `GET` | `/bookings/{pnr}` | View a specific booking by PNR |
 | Bookings | `POST` | `/bookings/{pnr}/cancel` | Cancel an eligible booking and release seats |
+
+## Screenshots
+
+### 1. Sign Up and Login
+![Sign up and login](screenshots/Sign%20up%20and%20login.png)
+
+### 2. Reset Password
+![Reset password](screenshots/Reset%20password.png)
+
+### 3. Create Train by Admin
+![Create train by admin](screenshots/create%20train%20by%20admin.png)
+
+### 4. Search Train
+![Search train](screenshots/Search%20train.png)
+
+### 5. Book a Ticket
+![For Bookings](screenshots/For%20Bookings.png)
+
+### 6. Viewing and Cancelling a Booking
+![Viewing and cancelling a booking](screenshots/Viewing%20AND%20cancelling%20a%20book.jpeg)
+
+### 7. Tests Running Successfully
+![Tests running successfully](screenshots/Test%20running%20successfully.jpeg)
