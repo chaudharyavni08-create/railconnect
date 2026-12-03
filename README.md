@@ -133,9 +133,10 @@ python -m pytest -v
 ## Reliability in Features
 
 - **SQLite WAL Mode & Foreign Keys**: [database.py](app/database.py) enables `PRAGMA journal_mode=WAL`, `PRAGMA synchronous=NORMAL`, `PRAGMA foreign_keys=ON`, and `PRAGMA busy_timeout=10000`.
-- **Immediate Write Locking (`BEGIN IMMEDIATE`)**: Booking, cancellation, and password reset run inside `immediate_write_session` so concurrent writers serialize cleanly without lost updates.
+- **Immediate Write Locking (`BEGIN IMMEDIATE`)**: Booking, cancellation, and password reset run inside `immediate_write_session` so concurrent requests serialize cleanly without lost updates.
 - **No Double Booking or Overbooking**: Atomic inventory guard (`UPDATE train_journeys SET available_seats = available_seats - n WHERE id = :id AND available_seats >= n`) plus partial unique index `uq_active_journey_seat` on `(journey_id, seat_number) WHERE status = 'BOOKED'`.
 - **No Repeated Seat Release**: Atomic status guard (`UPDATE bookings SET status = 'CANCELLED' ... WHERE id = :id AND status = 'CONFIRMED'`) returns `409 Conflict` on duplicate/concurrent cancellations.
+- **Admin Capacity Guard**: Updating a journey via `PATCH /admin/journeys/{journey_id}` prevents reducing `total_seats` below already-confirmed seats.
 - **Concurrency & Edge-Case Tests**: Verified in [tests/test_booking.py](tests/test_booking.py) with `ThreadPoolExecutor` + `threading.Barrier`.
 
 ## Project Structure
@@ -178,6 +179,7 @@ RailConnect/
 
 All railway records used in this project and in [seed.py](app/seed.py) are completely fictional (no real IRCTC integration):
 
+### Fictional Stations
 | Code | Station Name | City | State |
 | --- | --- | --- | --- |
 | `NDLS` | New Delhi | New Delhi | Delhi |
@@ -185,6 +187,7 @@ All railway records used in this project and in [seed.py](app/seed.py) are compl
 | `LKO` | Lucknow NR | Lucknow | Uttar Pradesh |
 | `PRYJ` | Prayagraj Jn | Prayagraj | Uttar Pradesh |
 
+### Fictional Trains
 | Train No. | Train Name | Seats | Route Stops (Order → Timings → Distance → Cumulative Fare) |
 | --- | --- | --- | --- |
 | `12004` | New Delhi - Lucknow Swarna Shatabdi | 60 | `NDLS` (Dep `06:10`, 0 km, ₹0) → `CNB` (Arr `10:40` / Dep `10:45`, 440 km, ₹950) → `LKO` (Arr `12:15`, 512 km, ₹1150) |
@@ -198,7 +201,7 @@ All railway records used in this project and in [seed.py](app/seed.py) are compl
 ![Signup and Login](screenshots/Sign%20up%20and%20login.png)
 
 ### 2. Failed Login or Unauthorized Access
-*(Add a screenshot of a `401` failed login or `403` unauthorized request in `screenshots/` and link it here.)*
+![Failed Login and Unauthorized Access](screenshots/Failed%20login%20and%20unauthorized.png)
 
 ### 3. Forgot-Password and Reset-Password Results
 ![Forgot-Password and Reset-Password](screenshots/Reset%20password.png)
