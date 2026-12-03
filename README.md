@@ -191,23 +191,20 @@ All railway records used in this project and in [seed.py](app/seed.py) are compl
 ### 1. Signup and Login
 ![Signup and Login](screenshots/Sign%20up%20and%20login.png)
 
-### 2. Failed Login or Unauthorized Access
-![Failed Login and Unauthorized Access](screenshots/Failed%20login%20and%20unauthorized.png)
-
-### 3. Forgot-Password and Reset-Password Results
+### 2. Forgot-Password and Reset-Password Results
 ![Forgot-Password and Reset-Password](screenshots/Reset%20password.png)
 
-### 4. Admin Adding a Train
+### 3. Admin Adding a Train
 ![Admin Adding a Train](screenshots/create%20train%20by%20admin.png)
 
-### 5. Searching for a Train and Checking Seats
+### 4. Searching for a Train and Checking Seats
 ![Searching for a Train and Checking Seats](screenshots/Search%20train.png)
 
-### 6. Booking a Ticket and Receiving a PNR
+### 5. Booking a Ticket and Receiving a PNR
 ![Booking a Ticket and Receiving a PNR](screenshots/For%20Bookings.png)
 
-### 7. Viewing and Cancelling a Booking
+### 6. Viewing and Cancelling a Booking
 ![Viewing and Cancelling a Booking](screenshots/Viewing%20AND%20cancelling%20a%20book.jpeg)
 
-### 8. Tests Running Successfully
+### 7. Tests Running Successfully
 ![Tests Running Successfully](screenshots/Test%20running%20successfully.jpeg)
