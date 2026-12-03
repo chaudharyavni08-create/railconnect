@@ -130,15 +130,6 @@ python -m pytest -v
 | Route Direction & Journey Validation | Search matches only active trains (`is_active == True`), non-cancelled journeys on `journey_date >= today`, and routes where `origin_stop.stop_order < dest_stop.stop_order`. | `400 Bad Request` for same origin/destination or past dates; `404 Not Found` for unknown stations; reverse routes return `0` trains. |
 | Booking & Cancellation Rules | Simulated payment runs first (`simulate_payment_fail=true` aborts before reserving seats). Confirmed bookings get a unique `RC...` PNR and seats in `1..total_seats`. | `402 Payment Required` on failed payment; `409 Conflict` when sold out or cancelling an already-cancelled ticket (`REFUNDED` on valid cancel). |
 
-## Reliability in Features
-
-- **SQLite WAL Mode & Foreign Keys**: [database.py](app/database.py) enables `PRAGMA journal_mode=WAL`, `PRAGMA synchronous=NORMAL`, `PRAGMA foreign_keys=ON`, and `PRAGMA busy_timeout=10000`.
-- **Immediate Write Locking (`BEGIN IMMEDIATE`)**: Booking, cancellation, and password reset run inside `immediate_write_session` so concurrent requests serialize cleanly without lost updates.
-- **No Double Booking or Overbooking**: Atomic inventory guard (`UPDATE train_journeys SET available_seats = available_seats - n WHERE id = :id AND available_seats >= n`) plus partial unique index `uq_active_journey_seat` on `(journey_id, seat_number) WHERE status = 'BOOKED'`.
-- **No Repeated Seat Release**: Atomic status guard (`UPDATE bookings SET status = 'CANCELLED' ... WHERE id = :id AND status = 'CONFIRMED'`) returns `409 Conflict` on duplicate/concurrent cancellations.
-- **Admin Capacity Guard**: Updating a journey via `PATCH /admin/journeys/{journey_id}` prevents reducing `total_seats` below already-confirmed seats.
-- **Concurrency & Edge-Case Tests**: Verified in [tests/test_booking.py](tests/test_booking.py) with `ThreadPoolExecutor` + `threading.Barrier`.
-
 ## Project Structure
 
 ```text
